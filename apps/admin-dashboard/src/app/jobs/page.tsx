@@ -9,7 +9,7 @@ import {
 } from "@/store/api/jobApi";
 import { useAppSelector } from "@/store/hooks";
 import { format } from "date-fns";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export default function JobsPage() {
   return (
@@ -53,12 +53,12 @@ function JobsContent() {
   };
 
   // Auto-refresh every 5 seconds
-  useState(() => {
+  useEffect(() => {
     const interval = setInterval(() => {
       refetch();
     }, 5000);
     return () => clearInterval(interval);
-  });
+  }, [refetch]);
 
   return (
     <div className="space-y-6">

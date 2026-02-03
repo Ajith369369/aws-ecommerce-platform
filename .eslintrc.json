@@ -1,0 +1,18 @@
+{
+  "root": true,
+  "ignorePatterns": ["node_modules", "dist", "build", ".next", "coverage"],
+  "overrides": [
+    {
+      "files": ["apps/backend/**/*.ts"],
+      "extends": ["./apps/backend/.eslintrc.json"]
+    },
+    {
+      "files": ["apps/admin-dashboard/**/*.{ts,tsx}"],
+      "extends": ["./apps/admin-dashboard/.eslintrc.json"]
+    },
+    {
+      "files": ["apps/user-dashboard/**/*.{ts,tsx}"],
+      "extends": ["./apps/user-dashboard/.eslintrc.json"]
+    }
+  ]
+}

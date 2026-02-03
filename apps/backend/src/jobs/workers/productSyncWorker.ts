@@ -10,18 +10,23 @@ import { productSyncQueue } from "../queues";
 export const productSyncWorker = new Worker(
   "product-sync",
   async (job: Job) => {
-    const { jobId } = job;
+    const jobId = job.id;
+
+    if (!jobId) {
+      throw new Error("Job ID is missing");
+    }
 
     logger.info({ jobId }, "Starting product sync job");
 
     // Update job status to active
     await JobModel.findOneAndUpdate(
-      { jobId },
+      { jobId: jobId.toString() },
       {
         status: "active",
         startedAt: new Date(),
         progress: 0,
-      }
+      },
+      { upsert: true }
     );
 
     try {
@@ -36,7 +41,7 @@ export const productSyncWorker = new Worker(
 
       // Update job status to completed
       await JobModel.findOneAndUpdate(
-        { jobId },
+        { jobId: jobId.toString() },
         {
           status: "completed",
           completedAt: new Date(),
@@ -53,7 +58,7 @@ export const productSyncWorker = new Worker(
 
       // Update job status to failed
       await JobModel.findOneAndUpdate(
-        { jobId },
+        { jobId: jobId.toString() },
         {
           status: "failed",
           completedAt: new Date(),

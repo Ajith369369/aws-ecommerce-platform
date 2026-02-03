@@ -67,66 +67,72 @@ app.use("/api/v1/webhooks", webhookRoutes);
 // Error handling middleware (must be last)
 app.use(errorHandler);
 
-// Graceful shutdown
-const server = app.listen(env.PORT, async () => {
-  logger.info(`Server listening on port ${env.PORT}`);
+// Export app for testing
+export default app;
 
-  try {
-    // Connect to database
-    await connectDatabase();
-
-    // Connect to Redis
-    await connectRedis();
-
-    logger.info("Application started successfully");
-  } catch (error) {
-    logger.error({ error }, "Failed to start application");
-    process.exit(1);
-  }
-});
-
-// Graceful shutdown handlers
-const shutdown = async (signal: string) => {
-  logger.info({ signal }, "Received shutdown signal");
-
-  server.close(async () => {
-    logger.info("HTTP server closed");
+// Start server only if not in test environment
+if (process.env.NODE_ENV !== "test") {
+  // Graceful shutdown
+  const server = app.listen(env.PORT, async () => {
+    logger.info(`Server listening on port ${env.PORT}`);
 
     try {
-      // Disconnect from database
-      await disconnectDatabase();
+      // Connect to database
+      await connectDatabase();
 
-      // Disconnect from Redis
-      await disconnectRedis();
+      // Connect to Redis
+      await connectRedis();
 
-      // Close BullMQ worker
-      await productSyncWorker.close();
-
-      logger.info("Application shut down gracefully");
-      process.exit(0);
+      logger.info("Application started successfully");
     } catch (error) {
-      logger.error({ error }, "Error during shutdown");
+      logger.error({ error }, "Failed to start application");
       process.exit(1);
     }
   });
 
-  // Force shutdown after 10 seconds
-  setTimeout(() => {
-    logger.error("Forced shutdown after timeout");
+  // Graceful shutdown handlers
+  const shutdown = async (signal: string) => {
+    logger.info({ signal }, "Received shutdown signal");
+
+    server.close(async () => {
+      logger.info("HTTP server closed");
+
+      try {
+        // Disconnect from database
+        await disconnectDatabase();
+
+        // Disconnect from Redis
+        await disconnectRedis();
+
+        // Close BullMQ worker
+        await productSyncWorker.close();
+
+        logger.info("Application shut down gracefully");
+        process.exit(0);
+      } catch (error) {
+        logger.error({ error }, "Error during shutdown");
+        process.exit(1);
+      }
+    });
+
+    // Force shutdown after 10 seconds
+    setTimeout(() => {
+      logger.error("Forced shutdown after timeout");
+      process.exit(1);
+    }, 10000);
+  };
+
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
+
+  // Handle unhandled promise rejections
+  process.on("unhandledRejection", (reason, promise) => {
+    logger.error({ reason, promise }, "Unhandled promise rejection");
+  });
+
+  // Handle uncaught exceptions
+  process.on("uncaughtException", (error) => {
+    logger.error({ error }, "Uncaught exception");
     process.exit(1);
-  }, 10000);
-};
-
-process.on("SIGTERM", () => shutdown("SIGTERM"));
-process.on("SIGINT", () => shutdown("SIGINT"));
-
-// Handle unhandled promise rejections
-process.on("unhandledRejection", (reason, promise) => {
-  logger.error({ reason, promise }, "Unhandled promise rejection");
-});
-
-// Handle uncaught exceptions
-process.on("uncaughtException", (error) => {
-  logger.error({ error }, "Uncaught exception");
-  process.exit(1);
-});
+  });
+}

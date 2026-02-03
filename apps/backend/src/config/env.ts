@@ -1,4 +1,8 @@
+import dotenv from "dotenv";
 import { bool, cleanEnv, num, str, url } from "envalid";
+
+// Load environment variables
+dotenv.config();
 
 export const env = cleanEnv(process.env, {
   NODE_ENV: str({ choices: ["development", "production", "test"], default: "development" }),
