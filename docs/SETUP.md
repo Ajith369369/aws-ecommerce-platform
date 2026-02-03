@@ -10,13 +10,164 @@ This guide will help you set up the e-commerce platform for local development.
 - Redis (local installation or Redis Cloud account)
 - AWS Account (for S3, CloudWatch - optional for local development)
 
+## Understanding npm Workspaces
+
+This project uses **npm workspaces** (a monorepo structure) to manage multiple applications and shared packages in a single repository. This provides several benefits:
+
+### What are npm Workspaces?
+
+npm workspaces allow you to manage multiple packages (apps and shared libraries) in a single repository. The root `package.json` defines workspaces:
+
+```json
+"workspaces": [
+  "apps/*",
+  "packages/*"
+]
+```
+
+This configuration tells npm to treat all directories in `apps/` and `packages/` as separate workspaces.
+
+### Benefits of Workspaces
+
+- **Single dependency installation**: Install all dependencies with one command
+- **Shared dependencies**: Common packages are hoisted to the root `node_modules`, reducing duplication
+- **Type safety**: Shared TypeScript types can be imported across workspaces
+- **Consistent versions**: All workspaces use the same versions of shared dependencies
+- **Simplified scripts**: Run commands across all workspaces or target specific ones
+
+### Project Structure
+
+```
+aws-ecommerce-platform/
+├── apps/
+│   ├── backend/              # Backend API (Express.js)
+│   ├── admin-dashboard/     # Admin frontend (Next.js)
+│   └── user-dashboard/      # User frontend (Next.js)
+├── packages/
+│   └── shared-types/        # Shared TypeScript types
+└── package.json             # Root workspace configuration
+```
+
+### Root package.json Scripts
+
+All commands below are run from the **project root** (`aws-ecommerce-platform/`). The root `package.json` defines scripts that run across workspaces or target specific apps.
+
+| Script                       | Description                                                                                                                                                                      |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Development**              |                                                                                                                                                                                  |
+| `npm run dev`                | Starts admin-dashboard and backend in parallel (single terminal). Use for quick full-stack dev.                                                                                  |
+| `npm run dev:admin`          | Starts only the admin dashboard (Next.js on port 3001).                                                                                                                          |
+| `npm run dev:user`           | Starts only the user dashboard (Next.js on port 3002).                                                                                                                           |
+| `npm run dev:backend`        | Starts only the backend API (Express on port 3000).                                                                                                                              |
+| **Build**                    |                                                                                                                                                                                  |
+| `npm run build`              | Builds all workspaces that define a `build` script (backend, admin-dashboard, user-dashboard, shared-types). Uses `--if-present` so workspaces without a build step are skipped. |
+| `npm run build:admin`        | Builds only the admin dashboard.                                                                                                                                                 |
+| `npm run build:user`         | Builds only the user dashboard.                                                                                                                                                  |
+| `npm run build:backend`      | Builds only the backend (TypeScript to `dist/`).                                                                                                                                 |
+| **Start (production)**       |                                                                                                                                                                                  |
+| `npm run start:admin`        | Starts the admin dashboard in production mode (must be built first; serves on port 3001).                                                                                        |
+| `npm run start:user`         | Starts the user dashboard in production mode (must be built first; serves on port 3002).                                                                                         |
+| `npm run start:backend`      | Starts the backend in production mode (must be built first; runs `node dist/index.js` on port 3000).                                                                             |
+| `npm run start:prod:admin`   | Builds then starts the admin dashboard (same as running `build` then `start` in that workspace).                                                                                 |
+| `npm run start:prod:user`    | Builds then starts the user dashboard.                                                                                                                                           |
+| `npm run start:prod:backend` | Builds then starts the backend.                                                                                                                                                  |
+| `npm run validate:build`     | Runs `validate:build` in all workspaces: builds each app and echoes success. Use in CI to verify all workspaces build.                                                           |
+| **Quality & checks**         |                                                                                                                                                                                  |
+| `npm run test`               | Runs tests in all workspaces that define a `test` script.                                                                                                                        |
+| `npm run lint`               | Runs ESLint in all workspaces that define a `lint` script.                                                                                                                       |
+| `npm run typecheck`          | Runs TypeScript type checking (`tsc --noEmit`) in all workspaces that define `typecheck`.                                                                                        |
+| `npm run typecheck:watch`    | Runs TypeScript in **watch mode** in backend, admin-dashboard, and user-dashboard. Re-runs typecheck when files change. Output from all three appears in the same terminal.      |
+| `npm run format`             | Formats code with Prettier across the repo (root-level tool).                                                                                                                    |
+| `npm run format:check`       | Checks that code is formatted (CI-friendly; does not write files).                                                                                                               |
+| **Maintenance**              |                                                                                                                                                                                  |
+| `npm run clean`              | Removes `node_modules` from root and from all workspace directories. Use before a fresh `npm install` if dependencies are broken.                                                |
+
+**Notes:**
+
+- **Workspace flags**: `--workspace=<name>` runs the script in one workspace; `--workspaces --if-present` runs it in every workspace that has that script (others are skipped).
+- **Watch scripts**: `typecheck:watch` starts long-running processes; you’ll see combined output from backend, admin-dashboard, and user-dashboard. To run watch for one app only, use e.g. `npm run typecheck:watch --workspace=apps/backend`.
+- **Windows**: `npm run clean` uses `rm -rf`; on Windows use a shell that supports it (e.g. Git Bash, WSL) or delete `node_modules` folders manually.
+
+#### Format and format:check (no `--workspaces`)
+
+The `format` and `format:check` scripts do **not** use the `--workspaces` flag. They run **Prettier once from the root** with a glob pattern:
+
+- **`format`**: `prettier --write "**/*.{js,jsx,ts,tsx,json,md}"` — formats all matching files in the entire repo (root, `apps/`, and `packages/`) in a single run.
+- **`format:check`**: `prettier --check "**/*.{js,jsx,ts,tsx,json,md}"` — checks that those files are already formatted; does not write. Useful in CI to fail if code is not formatted.
+
+Because Prettier is invoked at the root and the glob covers the whole tree, there is no need to run a separate format script per workspace. One command formats (or checks) everything.
+
+#### The `clean` script
+
+The root script is:
+
+```json
+"clean": "rm -rf node_modules apps/*/node_modules packages/*/node_modules"
+```
+
+- **What it does**: Deletes all `node_modules` folders — the one at the repo root, and every one inside `apps/*` and `packages/*` (e.g. `apps/backend/node_modules`, `apps/admin-dashboard/node_modules`, `packages/shared-types/node_modules`). This gives you a clean slate for reinstalling dependencies.
+- **When to use it**: Run `npm run clean` when dependencies are broken, after changing Node/npm versions, or when you want a fresh install. Then run `npm install` at the root to reinstall everything.
+- **Windows**: The command uses Unix `rm -rf`. In **cmd.exe** or **PowerShell** it will not work. Use one of:
+  - **Git Bash** or **WSL**: run `npm run clean` from there, or
+  - **Manual cleanup**: delete the root `node_modules` folder and each `node_modules` inside `apps/backend`, `apps/admin-dashboard`, `apps/user-dashboard`, and `packages/shared-types`, then run `npm install` at the root.
+
 ## Step 1: Install Dependencies
 
+### ⚠️ Important: Run npm install at Root Level Only
+
+**You only need to run `npm install` once at the root level.** Do NOT run it in individual workspace folders (`apps/backend`, `apps/admin-dashboard`, etc.).
+
+### Installation Steps
+
+1. **Navigate to the project root:**
+
+   ```bash
+   cd D:\AJITHVERSE\AJITH_K_S\React\aws-ecommerce-platform
+   ```
+
+2. **Install all dependencies:**
+
+   ```bash
+   npm install
+   ```
+
+   This single command will:
+   - Install dependencies for all workspaces (backend, admin-dashboard, user-dashboard, shared-types)
+   - Create a single `node_modules` folder at the root (with workspace dependencies hoisted)
+   - Link workspace packages together automatically
+   - Install root-level dev dependencies (Prettier, Husky, etc.)
+
+3. **Verify installation:**
+
+   ```bash
+   # Check if node_modules exists at root
+   ls node_modules
+
+   # List all installed workspaces
+   npm ls --workspaces
+   ```
+
+### Why Not Install in Individual Folders?
+
+Running `npm install` in individual workspace folders (`apps/backend`, `apps/admin-dashboard`, etc.) is:
+
+- ❌ **Unnecessary** - npm workspaces handles it automatically
+- ❌ **Can cause issues** - May create duplicate dependencies or break workspace linking
+- ❌ **Inefficient** - Wastes disk space and installation time
+
+### If You Need to Reinstall
+
+If you encounter dependency issues, clean and reinstall:
+
 ```bash
+# Clean all node_modules (from root)
+npm run clean
+
+# Reinstall everything
 npm install
 ```
 
-This installs dependencies for all workspaces (root, backend, admin-dashboard, user-dashboard, shared packages).
+The `npm run clean` command removes `node_modules` from root and all workspaces, ensuring a fresh start.
 
 ## Step 2: Generate JWT Keys
 
@@ -90,6 +241,7 @@ LOG_LEVEL=info
 ```
 
 **Note:** For JWT keys in `.env`, you can either:
+
 1. Use `\n` for newlines: `JWT_PRIVATE_KEY=-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----`
 2. Or use a single line (remove actual newlines)
 
@@ -136,6 +288,7 @@ docker-compose up
 **1. Start MongoDB:**
 
 If installed locally:
+
 ```bash
 mongod
 ```
@@ -145,6 +298,7 @@ Or use MongoDB Atlas (cloud) - update `MONGODB_URI` in `.env`.
 **2. Start Redis:**
 
 If installed locally:
+
 ```bash
 redis-server
 ```
@@ -181,9 +335,11 @@ npm run dev
 ## Step 5: Verify Setup
 
 1. **Backend Health Check:**
+
    ```bash
    curl http://localhost:3000/api/v1/health
    ```
+
    Should return: `{"status":"ok","timestamp":"...","uptime":...}`
 
 2. **Admin Dashboard:**
@@ -227,9 +383,19 @@ npm run dev
 
 ### Build Errors
 
-- Run `npm install` at root level to ensure all dependencies are installed
+- **Always run `npm install` at root level only** (see Step 1 for workspace explanation)
 - Check Node.js version: `node --version` should be >= 22.0.0
 - Clear node_modules and reinstall: `npm run clean && npm install`
+- If you accidentally ran `npm install` in a workspace folder, delete that workspace's `node_modules` and run `npm install` at root again
+
+### Workspace Installation Issues
+
+- **Symptom**: "Cannot find module" errors or missing dependencies
+- **Solution**:
+  1. Ensure you're running `npm install` from the root directory
+  2. Verify workspaces are configured: `npm ls --workspaces`
+  3. If issues persist: `npm run clean && npm install`
+- **Never run `npm install` in individual workspace folders** - this breaks the workspace linking
 
 ## Next Steps
 
@@ -240,8 +406,8 @@ npm run dev
 
 ## Development Tips
 
-- Use `npm run typecheck` to check TypeScript errors
-- Use `npm run lint` to check code style
-- Use `npm run format` to auto-format code
-- Backend logs are structured JSON (use `pino-pretty` in development)
-- Frontend uses React DevTools and Redux DevTools
+- **Root scripts**: See [Root package.json Scripts](#root-packagejson-scripts) above for all commands you can run from the project root.
+- Use `npm run typecheck` to check TypeScript errors; use `npm run typecheck:watch` for continuous type checking.
+- Use `npm run lint` to check code style and `npm run format` to auto-format code.
+- Backend logs are structured JSON (use `pino-pretty` in development).
+- Frontend uses React DevTools and Redux DevTools.
