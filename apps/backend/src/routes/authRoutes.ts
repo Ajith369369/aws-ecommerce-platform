@@ -3,7 +3,13 @@ import rateLimit from "express-rate-limit";
 import { authenticate } from "../middleware/auth";
 import { validate } from "../middleware/validate";
 import { loginSchema, registerSchema } from "../schemas/authSchemas";
-import { getCurrentUser, login, logout, refreshAccessToken, register } from "../services/authService";
+import {
+  getCurrentUser,
+  login,
+  logout,
+  refreshAccessToken,
+  register,
+} from "../services/authService";
 import { verifyRefreshToken } from "../utils/jwt";
 import { logger } from "../utils/logger";
 
@@ -75,7 +81,7 @@ router.post("/refresh", async (req: Request, res: Response) => {
   }
 
   try {
-    const payload = verifyRefreshToken(refreshToken);
+    // refreshAccessToken verifies the token internally
     const result = await refreshAccessToken(refreshToken);
 
     // Set new refresh token in cookie
@@ -86,13 +92,13 @@ router.post("/refresh", async (req: Request, res: Response) => {
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 
-    res.json({
+    return res.json({
       accessToken: result.accessToken,
     });
   } catch (error) {
     logger.error({ error }, "Token refresh failed");
     res.clearCookie("refreshToken");
-    res.status(401).json({
+    return res.status(401).json({
       error: {
         code: "UNAUTHORIZED",
         message: "Invalid or expired refresh token",

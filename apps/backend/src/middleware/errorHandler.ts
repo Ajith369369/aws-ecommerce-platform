@@ -10,7 +10,7 @@ export function errorHandler(
   err: Error | AppError,
   req: Request,
   res: Response,
-  next: NextFunction
+  _next: NextFunction
 ): void {
   const requestId = req.id || "unknown";
 
@@ -42,10 +42,7 @@ export function errorHandler(
 
   // Handle unknown errors (don't expose internal details in production)
   const statusCode = 500;
-  const message =
-    process.env.NODE_ENV === "production"
-      ? "Internal server error"
-      : err.message;
+  const message = process.env.NODE_ENV === "production" ? "Internal server error" : err.message;
 
   res.status(statusCode).json({
     error: {
