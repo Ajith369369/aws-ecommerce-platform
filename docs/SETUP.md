@@ -40,47 +40,59 @@ This configuration tells npm to treat all directories in `apps/` and `packages/`
 ```
 aws-ecommerce-platform/
 ├── apps/
-│   ├── backend/              # Backend API (Express.js)
-│   ├── admin-dashboard/     # Admin frontend (Next.js)
-│   └── user-dashboard/      # User frontend (Next.js)
+│   ├── backend/              # Main API (Express.js) - server-to-server only; called by BFFs
+│   ├── admin-bff/            # BFF for Admin Dashboard (Express proxy, port 3003)
+│   ├── user-bff/             # BFF for User Dashboard (Express proxy, port 3004)
+│   ├── admin-dashboard/      # Admin frontend (Next.js, port 3001) → calls admin-bff
+│   └── user-dashboard/       # User frontend (Next.js, port 3002) → calls user-bff
 ├── packages/
-│   └── shared-types/        # Shared TypeScript types
-└── package.json             # Root workspace configuration
+│   └── shared-types/         # Shared TypeScript types
+└── package.json              # Root workspace configuration
 ```
+
+**Architecture (one BFF per frontend):** Browsers talk only to their BFF (same-origin CORS). Each BFF proxies requests to the main API server-to-server. The main API is not called directly by browsers.
 
 ### Root package.json Scripts
 
 All commands below are run from the **project root** (`aws-ecommerce-platform/`). The root `package.json` defines scripts that run across workspaces or target specific apps.
 
-| Script                       | Description                                                                                                                                                                      |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Development**              |                                                                                                                                                                                  |
-| `npm run dev`                | Starts admin-dashboard and backend in parallel (single terminal). Use for quick full-stack dev.                                                                                  |
-| `npm run dev:admin`          | Starts only the admin dashboard (Next.js on port 3001).                                                                                                                          |
-| `npm run dev:user`           | Starts only the user dashboard (Next.js on port 3002).                                                                                                                           |
-| `npm run dev:backend`        | Starts only the backend API (Express on port 3000).                                                                                                                              |
-| **Build**                    |                                                                                                                                                                                  |
-| `npm run build`              | Builds all workspaces that define a `build` script (backend, admin-dashboard, user-dashboard, shared-types). Uses `--if-present` so workspaces without a build step are skipped. |
-| `npm run build:admin`        | Builds only the admin dashboard.                                                                                                                                                 |
-| `npm run build:user`         | Builds only the user dashboard.                                                                                                                                                  |
-| `npm run build:backend`      | Builds only the backend (TypeScript to `dist/`).                                                                                                                                 |
-| **Start (production)**       |                                                                                                                                                                                  |
-| `npm run start:admin`        | Starts the admin dashboard in production mode (must be built first; serves on port 3001).                                                                                        |
-| `npm run start:user`         | Starts the user dashboard in production mode (must be built first; serves on port 3002).                                                                                         |
-| `npm run start:backend`      | Starts the backend in production mode (must be built first; runs `node dist/index.js` on port 3000).                                                                             |
-| `npm run start:prod:admin`   | Builds then starts the admin dashboard (same as running `build` then `start` in that workspace).                                                                                 |
-| `npm run start:prod:user`    | Builds then starts the user dashboard.                                                                                                                                           |
-| `npm run start:prod:backend` | Builds then starts the backend.                                                                                                                                                  |
-| `npm run validate:build`     | Runs `validate:build` in all workspaces: builds each app and echoes success. Use in CI to verify all workspaces build.                                                           |
-| **Quality & checks**         |                                                                                                                                                                                  |
-| `npm run test`               | Runs tests in all workspaces that define a `test` script.                                                                                                                        |
-| `npm run lint`               | Runs ESLint in all workspaces that define a `lint` script.                                                                                                                       |
-| `npm run typecheck`          | Runs TypeScript type checking (`tsc --noEmit`) in all workspaces that define `typecheck`.                                                                                        |
-| `npm run typecheck:watch`    | Runs TypeScript in **watch mode** in backend, admin-dashboard, and user-dashboard. Re-runs typecheck when files change. Output from all three appears in the same terminal.      |
-| `npm run format`             | Formats code with Prettier across the repo (root-level tool).                                                                                                                    |
-| `npm run format:check`       | Checks that code is formatted (CI-friendly; does not write files).                                                                                                               |
-| **Maintenance**              |                                                                                                                                                                                  |
-| `npm run clean`              | Removes `node_modules` from root and from all workspace directories. Use before a fresh `npm install` if dependencies are broken.                                                |
+| Script                         | Description                                                                                                                                                                      |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Development**                |                                                                                                                                                                                  |
+| `npm run dev`                  | Starts admin-dashboard and backend in parallel (single terminal). Use for quick full-stack dev.                                                                                  |
+| `npm run dev:admin`            | Starts only the admin dashboard (Next.js on port 3001).                                                                                                                          |
+| `npm run dev:user`             | Starts only the user dashboard (Next.js on port 3002).                                                                                                                           |
+| `npm run dev:backend`          | Starts only the main backend API (Express on port 3000).                                                                                                                         |
+| `npm run dev:admin-bff`        | Starts only the admin BFF (Express proxy on port 3003). Admin dashboard calls this.                                                                                              |
+| `npm run dev:user-bff`         | Starts only the user BFF (Express proxy on port 3004). User dashboard calls this.                                                                                                |
+| **Build**                      |                                                                                                                                                                                  |
+| `npm run build`                | Builds all workspaces that define a `build` script (backend, admin-dashboard, user-dashboard, shared-types). Uses `--if-present` so workspaces without a build step are skipped. |
+| `npm run build:admin`          | Builds only the admin dashboard.                                                                                                                                                 |
+| `npm run build:user`           | Builds only the user dashboard.                                                                                                                                                  |
+| `npm run build:backend`        | Builds only the backend (TypeScript to `dist/`).                                                                                                                                 |
+| `npm run build:admin-bff`      | Builds only the admin BFF.                                                                                                                                                       |
+| `npm run build:user-bff`       | Builds only the user BFF.                                                                                                                                                        |
+| **Start (production)**         |                                                                                                                                                                                  |
+| `npm run start:admin`          | Starts the admin dashboard in production mode (must be built first; serves on port 3001).                                                                                        |
+| `npm run start:user`           | Starts the user dashboard in production mode (must be built first; serves on port 3002).                                                                                         |
+| `npm run start:backend`        | Starts the backend in production mode (must be built first; runs on port 3000).                                                                                                  |
+| `npm run start:admin-bff`      | Starts the admin BFF in production mode (port 3003).                                                                                                                             |
+| `npm run start:user-bff`       | Starts the user BFF in production mode (port 3004).                                                                                                                              |
+| `npm run start:prod:admin`     | Builds then starts the admin dashboard (same as running `build` then `start` in that workspace).                                                                                 |
+| `npm run start:prod:user`      | Builds then starts the user dashboard.                                                                                                                                           |
+| `npm run start:prod:backend`   | Builds then starts the backend.                                                                                                                                                  |
+| `npm run start:prod:admin-bff` | Builds then starts the admin BFF.                                                                                                                                                |
+| `npm run start:prod:user-bff`  | Builds then starts the user BFF.                                                                                                                                                 |
+| `npm run validate:build`       | Runs `validate:build` in all workspaces: builds each app and echoes success. Use in CI to verify all workspaces build.                                                           |
+| **Quality & checks**           |                                                                                                                                                                                  |
+| `npm run test`                 | Runs tests in all workspaces that define a `test` script.                                                                                                                        |
+| `npm run lint`                 | Runs ESLint in all workspaces that define a `lint` script.                                                                                                                       |
+| `npm run typecheck`            | Runs TypeScript type checking (`tsc --noEmit`) in all workspaces that define `typecheck`.                                                                                        |
+| `npm run typecheck:watch`      | Runs TypeScript in **watch mode** in backend, admin-dashboard, and user-dashboard. Re-runs typecheck when files change. Output from all three appears in the same terminal.      |
+| `npm run format`               | Formats code with Prettier across the repo (root-level tool).                                                                                                                    |
+| `npm run format:check`         | Checks that code is formatted (CI-friendly; does not write files).                                                                                                               |
+| **Maintenance**                |                                                                                                                                                                                  |
+| `npm run clean`                | Removes `node_modules` from root and from all workspace directories. Use before a fresh `npm install` if dependencies are broken.                                                |
 
 **Notes:**
 
@@ -252,10 +264,10 @@ cd apps/admin-dashboard
 cp .env.example .env.local
 ```
 
-Edit `.env.local`:
+Edit `.env.local` (browser calls admin-bff, not backend directly):
 
 ```env
-NEXT_PUBLIC_API_URL=http://localhost:3000
+NEXT_PUBLIC_API_URL=http://localhost:3003
 NEXT_PUBLIC_APP_URL=http://localhost:3001
 ```
 
@@ -266,12 +278,30 @@ cd apps/user-dashboard
 cp .env.example .env.local
 ```
 
-Edit `.env.local`:
+Edit `.env.local` (browser calls user-bff, not backend directly):
 
 ```env
-NEXT_PUBLIC_API_URL=http://localhost:3000
+NEXT_PUBLIC_API_URL=http://localhost:3004
 NEXT_PUBLIC_APP_URL=http://localhost:3002
 ```
+
+### Admin BFF (`apps/admin-bff/.env`)
+
+```bash
+cd apps/admin-bff
+cp .env.example .env
+```
+
+Default values (port 3003, proxies to backend 3000, allows origin 3001) are usually sufficient for local dev.
+
+### User BFF (`apps/user-bff/.env`)
+
+```bash
+cd apps/user-bff
+cp .env.example .env
+```
+
+Default values (port 3004, proxies to backend 3000, allows origin 3002) are usually sufficient for local dev.
 
 ## Step 4: Start Services
 
@@ -332,6 +362,26 @@ cd apps/user-dashboard
 npm run dev
 ```
 
+**6. Start Admin BFF** (required for admin dashboard to work):
+
+```bash
+npm run dev:admin-bff
+# or
+cd apps/admin-bff
+npm run dev
+```
+
+**7. Start User BFF** (required for user dashboard to work):
+
+```bash
+npm run dev:user-bff
+# or
+cd apps/user-bff
+npm run dev
+```
+
+**Order:** Start backend first, then both BFFs, then the dashboards. Or use Docker Compose if it is updated to run BFFs.
+
 ## Step 5: Verify Setup
 
 1. **Backend Health Check:**
@@ -342,11 +392,25 @@ npm run dev
 
    Should return: `{"status":"ok","timestamp":"...","uptime":...}`
 
-2. **Admin Dashboard:**
-   Open http://localhost:3001 in your browser
+2. **Admin BFF Health Check:**
 
-3. **User Dashboard:**
-   Open http://localhost:3002 in your browser
+   ```bash
+   curl http://localhost:3003/api/v1/health
+   ```
+
+   Should return: `{"status":"ok","service":"admin-bff"}`
+
+3. **User BFF Health Check:**
+
+   ```bash
+   curl http://localhost:3004/api/v1/health
+   ```
+
+   Should return: `{"status":"ok","service":"user-bff"}`
+
+4. **Admin Dashboard:** Open http://localhost:3001 in your browser (calls admin-bff on 3003).
+
+5. **User Dashboard:** Open http://localhost:3002 in your browser (calls user-bff on 3004).
 
 ## Step 6: Create First User
 
@@ -378,8 +442,10 @@ npm run dev
 ### Port Already in Use
 
 - Backend: Change `PORT` in `apps/backend/.env`
-- Admin Dashboard: Change port in `apps/admin-dashboard/package.json` scripts
-- User Dashboard: Change port in `apps/user-dashboard/package.json` scripts
+- Admin BFF: Change `PORT` in `apps/admin-bff/.env` (default 3003)
+- User BFF: Change `PORT` in `apps/user-bff/.env` (default 3004)
+- Admin Dashboard: Change port in `apps/admin-dashboard/package.json` scripts (default 3001)
+- User Dashboard: Change port in `apps/user-dashboard/package.json` scripts (default 3002). If you change dashboard ports, update the corresponding BFF `ALLOWED_ORIGIN` and frontend `NEXT_PUBLIC_API_URL` / `NEXT_PUBLIC_APP_URL`.
 
 ### Build Errors
 
@@ -399,8 +465,8 @@ npm run dev
 
 ## Next Steps
 
-- Read the main [README.md](./README.md) for architecture details
-- Check [HELIO_INSTRUCTIONS.md](../Helio_AI/HELIO_INSTRUCTIONS.md) for deployment guide
+- Read the main [README.md](../README.md) for architecture details
+- Check [HELIO_INSTRUCTIONS.md](../HELIO_INSTRUCTIONS.md) for deployment and BFF architecture
 - Review API endpoints in the README
 - Explore the codebase structure
 

@@ -3,11 +3,20 @@
 ## ✅ Completed Components
 
 ### 1. Monorepo Structure
+
 - ✅ Root `package.json` with npm workspaces configuration
 - ✅ Workspace scripts for development, build, test, lint
 - ✅ Shared configuration files (.gitignore, .prettierrc, .eslintrc.json)
 
-### 2. Backend (`apps/backend`)
+### 2. Architecture: One BFF per Frontend
+
+- Browsers call only their BFF (admin-dashboard → admin-bff, user-dashboard → user-bff).
+- BFFs proxy to the main API server-to-server; main API is not called directly by browsers.
+- Admin BFF: port 3003, CORS allows http://localhost:3001.
+- User BFF: port 3004, CORS allows http://localhost:3002.
+
+### 3. Backend (`apps/backend`) – Main API
+
 - ✅ Express.js API server with TypeScript
 - ✅ Enterprise-grade authentication:
   - JWT access tokens (RS256 with RSA key pair)
@@ -48,7 +57,18 @@
   - Unit test examples
   - Integration test examples
 
-### 3. Admin Dashboard (`apps/admin-dashboard`)
+### 4. Admin BFF (`apps/admin-bff`)
+
+- Express proxy; forwards /api/v1/\* to main API.
+- Rewrites Set-Cookie so cookies are set for BFF origin (browser sends them back to BFF).
+- Env: PORT=3003, MAIN_API_URL, ALLOWED_ORIGIN=http://localhost:3001.
+
+### 5. User BFF (`apps/user-bff`)
+
+- Same pattern as admin-bff; PORT=3004, ALLOWED_ORIGIN=http://localhost:3002.
+
+### 6. Admin Dashboard (`apps/admin-dashboard`)
+
 - ✅ Next.js 15 with App Router
 - ✅ Pages:
   - Login page with form validation
@@ -67,7 +87,8 @@
 - ✅ Beautiful UI with Tailwind CSS
 - ✅ Auto-refresh on Jobs page (every 5 seconds)
 
-### 4. User Dashboard (`apps/user-dashboard`)
+### 7. User Dashboard (`apps/user-dashboard`)
+
 - ✅ Next.js 15 with App Router
 - ✅ Pages:
   - Login page
@@ -78,10 +99,12 @@
 - ✅ Protected routes
 - ✅ Tailwind CSS styling
 
-### 5. Shared Packages
+### 8. Shared Packages
+
 - ✅ `packages/shared-types`: Shared TypeScript types for Product and User
 
-### 6. CI/CD Pipeline
+### 9. CI/CD Pipeline
+
 - ✅ GitHub Actions workflow (`.github/workflows/ci-cd.yml`):
   - Lint & format check
   - Type checking
@@ -89,7 +112,8 @@
   - Build validation
   - Security scan
 
-### 7. Docker Compose
+### 10. Docker Compose
+
 - ✅ `docker-compose.yml` for local development:
   - MongoDB service
   - Redis service
@@ -97,12 +121,14 @@
   - Admin dashboard service
   - User dashboard service
 
-### 8. Documentation
+### 11. Documentation
+
 - ✅ Comprehensive README.md
 - ✅ SETUP.md with detailed setup instructions
 - ✅ Environment variable examples (.env.example files)
 
-### 9. Configuration Files
+### 12. Configuration Files
+
 - ✅ Jest configuration for backend
 - ✅ ESLint configuration for all apps
 - ✅ Nodemon configuration for backend
@@ -113,6 +139,7 @@
 ## 📋 Key Features Implemented
 
 ### Authentication & Security
+
 - ✅ RS256 JWT access tokens (RSA key pair)
 - ✅ HS256 refresh tokens (symmetric secret, stored in Redis)
 - ✅ Password strength validation
@@ -123,6 +150,7 @@
 - ✅ Input validation with Zod
 
 ### Background Jobs (BullMQ)
+
 - ✅ Product sync job from external API
 - ✅ Job status tracking
 - ✅ Progress tracking (0-100%)
@@ -131,12 +159,14 @@
 - ✅ Real-time job status updates
 
 ### Caching & Performance
+
 - ✅ Redis caching for products (5 min TTL)
 - ✅ Cache invalidation on updates
 - ✅ Connection pooling for MongoDB
 - ✅ Indexes on frequently queried fields
 
 ### Monitoring & Observability
+
 - ✅ Structured logging with Pino
 - ✅ Request ID tracing
 - ✅ Health check endpoint
@@ -144,6 +174,7 @@
 - ✅ Cache statistics endpoint
 
 ### Webhooks
+
 - ✅ Idempotency support (24-hour TTL)
 - ✅ Signature verification
 - ✅ Retry logic support
@@ -151,6 +182,7 @@
 ## 🚀 Ready for Development
 
 The project is fully set up and ready for:
+
 1. ✅ Local development (Docker Compose or manual setup)
 2. ✅ Testing (Jest configured with examples)
 3. ✅ Code quality (ESLint, Prettier configured)
@@ -161,11 +193,13 @@ The project is fully set up and ready for:
 ## 📝 Next Steps for User
 
 1. **Install dependencies:**
+
    ```bash
    npm install
    ```
 
 2. **Generate JWT keys:**
+
    ```bash
    openssl genrsa -out jwt-private.pem 2048
    openssl rsa -in jwt-private.pem -pubout -out jwt-public.pem
@@ -176,15 +210,18 @@ The project is fully set up and ready for:
    - Set all required variables (see SETUP.md)
 
 4. **Start services:**
+
    ```bash
    docker-compose up
    # or manually start MongoDB, Redis, and apps
    ```
 
 5. **Access applications:**
-   - Admin Dashboard: http://localhost:3001
-   - User Dashboard: http://localhost:3002
-   - Backend API: http://localhost:3000
+   - Admin Dashboard: http://localhost:3001 (calls admin-bff)
+   - User Dashboard: http://localhost:3002 (calls user-bff)
+   - Backend API: http://localhost:3000 (called by BFFs only)
+   - Admin BFF: http://localhost:3003
+   - User BFF: http://localhost:3004
 
 ## 📚 Documentation Files
 
@@ -192,12 +229,15 @@ The project is fully set up and ready for:
 - `SETUP.md` - Detailed setup guide
 - `PROJECT_SUMMARY.md` - This file
 - `apps/backend/.env.example` - Backend environment variables template
-- `apps/admin-dashboard/.env.example` - Admin dashboard environment variables template
-- `apps/user-dashboard/.env.example` - User dashboard environment variables template
+- `apps/admin-bff/.env.example` - Admin BFF environment variables template
+- `apps/user-bff/.env.example` - User BFF environment variables template
+- `apps/admin-dashboard/.env.example` - Admin dashboard environment variables template (points to admin-bff)
+- `apps/user-dashboard/.env.example` - User dashboard environment variables template (points to user-bff)
 
 ## 🎯 Compliance with HELIO_INSTRUCTIONS.md
 
-All requirements from HELIO_INSTRUCTIONS.md have been implemented:
+All requirements from HELIO_INSTRUCTIONS.md have been implemented, including one BFF per frontend:
+
 - ✅ Monorepo structure with npm workspaces
 - ✅ Backend with Express, TypeScript, MongoDB, Redis, BullMQ
 - ✅ Frontend with Next.js 15, React 19, Redux Toolkit, Tailwind CSS
@@ -212,3 +252,4 @@ All requirements from HELIO_INSTRUCTIONS.md have been implemented:
 - ✅ Testing setup
 - ✅ CI/CD pipeline
 - ✅ Docker Compose for local development
+- ✅ One BFF per frontend (admin-bff, user-bff); browsers → BFF only; BFF → main API server-to-server

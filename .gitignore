@@ -49,3 +49,5 @@ pino-pretty.log*
 
 # AWS
 .aws-sam/
+
+.cursorrules
