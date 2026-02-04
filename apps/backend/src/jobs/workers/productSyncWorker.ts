@@ -2,7 +2,7 @@ import { Job, Worker } from "bullmq";
 import { Job as JobModel } from "../../models/Job";
 import { syncProductsFromExternalAPI } from "../../services/productService";
 import { logger } from "../../utils/logger";
-import { productSyncQueue } from "../queues";
+import { connectionOptions } from "../queues";
 
 /**
  * BullMQ worker for product sync jobs
@@ -70,13 +70,13 @@ export const productSyncWorker = new Worker(
     }
   },
   {
-    connection: productSyncQueue.opts.connection,
+    connection: connectionOptions,
     concurrency: 1, // Process one job at a time
   }
 );
 
 // Worker event handlers
-productSyncWorker.on("completed", (job) => {
+productSyncWorker.on("completed", job => {
   logger.info({ jobId: job.id }, "Product sync job completed");
 });
 
@@ -84,6 +84,6 @@ productSyncWorker.on("failed", (job, err) => {
   logger.error({ jobId: job?.id, error: err }, "Product sync job failed");
 });
 
-productSyncWorker.on("error", (err) => {
+productSyncWorker.on("error", err => {
   logger.error({ error: err }, "Product sync worker error");
 });
